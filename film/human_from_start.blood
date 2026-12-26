@@ -1,0 +1,667 @@
+/// Human From the Start. One human life, from conception to infant.
+namespace bloodshot.human_from_start
+
+priv const BG: ui.Color = ui.Color.srgb(16u8, 19u8, 26u8, 1.0)
+priv const CARD: ui.Color = ui.Color.srgb(30u8, 36u8, 48u8, 1.0)
+priv const PAPER: ui.Color = ui.Color.srgb(246u8, 240u8, 218u8, 1.0)
+priv const MUTED: ui.Color = ui.Color.srgb(178u8, 186u8, 198u8, 1.0)
+priv const DIM: ui.Color = ui.Color.srgb(92u8, 102u8, 118u8, 1.0)
+priv const GOLD: ui.Color = ui.Color.srgb(255u8, 184u8, 72u8, 1.0)
+priv const GOLD_PALE: ui.Color = ui.Color.srgb(242u8, 205u8, 128u8, 1.0)
+priv const TEAL: ui.Color = ui.Color.srgb(94u8, 205u8, 184u8, 1.0)
+priv const CORAL: ui.Color = ui.Color.srgb(255u8, 138u8, 128u8, 1.0)
+priv const CREAM: ui.Color = ui.Color.srgb(250u8, 234u8, 196u8, 1.0)
+priv const SLATE: ui.Color = ui.Color.srgb(132u8, 156u8, 184u8, 1.0)
+priv const RED: ui.Color = ui.Color.srgb(232u8, 84u8, 72u8, 1.0)
+priv const INK: ui.Color = ui.Color.srgb(20u8, 22u8, 28u8, 1.0)
+priv const KIDNEY: ui.Color = ui.Color.srgb(185u8, 95u8, 80u8, 1.0)
+priv const PEACH: ui.Color = ui.Color.srgb(244u8, 190u8, 138u8, 1.0)
+priv const PILL_L: ui.Color = ui.Color.srgb(176u8, 196u8, 218u8, 1.0)
+priv const PILL_R: ui.Color = ui.Color.srgb(255u8, 184u8, 164u8, 1.0)
+
+priv fn at_ms(n: u64) -> u64 { bloodshot.ms(n) }
+priv fn fade(t: u64, start: u64, dur: u64) -> f32 { bloodshot.ramp(t, start, dur) }
+priv fn ease01(u: f32) -> f32 { u * u * (3.0 - 2.0 * u) }
+priv fn eout(u: f32) -> f32 { let i = 1.0 - u; 1.0 - i * i * i }
+priv fn spring() -> ui.motion.Spring { ui.motion.Spring { duration: 0.32, bounce: 0.10 } }
+
+priv fn tw(s: str, size: f32, face: u8) -> f32 {
+    bloodshot.TypeStyle.new(size, face, PAPER).width(s)
+}
+
+priv fn panel(mut v: ui.View<bloodshot.PreviewMsg>, key: str, x: f32, y: f32, w: f32, h: f32, radius: f32, fill: ui.Color) {
+    let rect = ui.Rect.new(x, y, w, h)
+    let _ = bloodshot.draw_panel_spec(mut v, key, rect, bloodshot.PanelSpec { radius: radius, fill: fill })
+}
+
+priv fn disc(mut v: ui.View<bloodshot.PreviewMsg>, key: str, cx: f32, cy: f32, r: f32, fill: ui.Color) {
+    panel(mut v, key, cx - r, cy - r, 2.0 * r, 2.0 * r, r, fill)
+}
+
+priv fn text(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, s: str, x: f32, y: f32, size: f32, face: u8, ink: ui.Color) {
+    bloodshot.draw_text_spec(mut v, mut stage, key, s, bloodshot.TextSpec { x: x, y: y, size_pt: size, face: face, ink: ink })
+}
+
+priv fn ctext(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, s: str, cx: f32, y: f32, size: f32, face: u8, ink: ui.Color) {
+    text(mut v, mut stage, key, s, cx - tw(s, size, face) * 0.5, y, size, face, ink)
+}
+
+priv fn cell_layout(stage: u64) -> [f32; 48] {
+    if stage == 0u64 {
+        return [0.0, 0.0, 30.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.5, 0.0, 0.0, 0.5, 0.0, 0.0, 0.5, 0.0, 0.0, 0.5, 0.0, 0.0, 0.5, 0.0, 0.0, 0.5, 0.0, 0.0, 0.5, 0.0, 0.0, 0.5, 0.0, 0.0, 0.5, 0.0, 0.0, 0.5, 0.0, 0.0, 0.5, 0.0, 0.0, 0.5, 0.0, 0.0, 0.5, 0.0, 0.0, 0.5]
+    }
+    if stage == 1u64 {
+        return [-16.0, 0.0, 23.0, 16.0, 0.0, 23.0, -16.0, 0.0, 0.5, -16.0, 0.0, 0.5, -16.0, 0.0, 0.5, -16.0, 0.0, 0.5, -16.0, 0.0, 0.5, -16.0, 0.0, 0.5, -16.0, 0.0, 0.5, 16.0, 0.0, 0.5, 16.0, 0.0, 0.5, 16.0, 0.0, 0.5, 16.0, 0.0, 0.5, 16.0, 0.0, 0.5, 16.0, 0.0, 0.5, 16.0, 0.0, 0.5]
+    }
+    if stage == 2u64 {
+        return [-15.0, -13.0, 19.0, 15.0, -13.0, 19.0, -15.0, 13.0, 19.0, 15.0, 13.0, 19.0, -15.0, -13.0, 0.5, -15.0, -13.0, 0.5, -15.0, -13.0, 0.5, 15.0, -13.0, 0.5, 15.0, -13.0, 0.5, 15.0, -13.0, 0.5, -15.0, 13.0, 0.5, -15.0, 13.0, 0.5, -15.0, 13.0, 0.5, 15.0, 13.0, 0.5, 15.0, 13.0, 0.5, 15.0, 13.0, 0.5]
+    }
+    if stage == 3u64 {
+        return [-15.0, -13.0, 17.0, 15.0, -13.0, 17.0, -15.0, 13.0, 17.0, 15.0, 13.0, 17.0, -26.0, 0.0, 16.0, 26.0, 0.0, 16.0, 0.0, -24.0, 16.0, 0.0, 24.0, 16.0, -15.0, -13.0, 0.5, 15.0, -13.0, 0.5, -15.0, 13.0, 0.5, 15.0, 13.0, 0.5, -26.0, 0.0, 0.5, 26.0, 0.0, 0.5, 0.0, -24.0, 0.5, 0.0, 24.0, 0.5]
+    }
+    if stage == 4u64 {
+        return [36.0, 0.0, 10.5, 32.4, 15.6, 10.5, 22.4, 28.1, 10.5, 8.0, 35.1, 10.5, -8.0, 35.1, 10.5, -22.4, 28.1, 10.5, -32.4, 15.6, 10.5, -36.0, 0.0, 10.5, -32.4, -15.6, 10.5, -22.4, -28.1, 10.5, -8.0, -35.1, 10.5, 8.0, -35.1, 10.5, 22.4, -28.1, 10.5, 32.4, -15.6, 10.5, -8.0, 6.0, 13.0, 9.0, 8.0, 13.0]
+    }
+    if stage == 5u64 {
+        return [42.0, 0.0, 10.0, 37.8, 18.2, 10.0, 26.2, 32.8, 10.0, 9.3, 40.9, 10.0, -9.3, 40.9, 10.0, -26.2, 32.8, 10.0, -37.8, 18.2, 10.0, -42.0, 0.0, 10.0, -37.8, -18.2, 10.0, -26.2, -32.8, 10.0, -9.3, -40.9, 10.0, 9.3, -40.9, 10.0, 26.2, -32.8, 10.0, 37.8, -18.2, 10.0, -7.0, 10.0, 14.0, 8.0, 12.0, 14.0]
+    }
+    if stage == 6u64 {
+        return [18.0, -20.0, 11.0, 26.0, -14.0, 10.0, 24.0, -6.0, 9.0, 30.0, -20.0, 8.0, 10.0, -12.0, 10.0, 2.0, -6.0, 10.0, -8.0, -2.0, 9.0, -4.0, 2.0, 10.0, -10.0, 10.0, 9.0, -14.0, 18.0, 8.0, -16.0, 26.0, 7.0, 8.0, 2.0, 11.0, 6.0, 10.0, 10.0, 0.0, 14.0, 9.0, 16.0, 6.0, 7.0, -2.0, 16.0, 7.0]
+    }
+    [22.0, -22.0, 11.0, 28.0, -16.0, 10.0, 20.0, -12.0, 10.0, 30.0, -24.0, 8.0, 12.0, -10.0, 10.0, 2.0, -2.0, 10.0, -8.0, -12.0, 9.0, -6.0, 6.0, 10.0, -12.0, 14.0, 9.0, -16.0, 24.0, 8.0, -18.0, 20.0, 7.0, 8.0, 2.0, 11.0, 6.0, 10.0, 10.0, 0.0, 14.0, 9.0, 16.0, 6.0, 7.0, -2.0, 18.0, 7.0]
+}
+
+priv fn body_layout(stage: u64) -> [f32; 69] {
+    if stage == 0u64 {
+        return [0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5, 0.0, 8.0, 0.5]
+    }
+    if stage == 1u64 {
+        return [20.0, -24.0, 16.0, 30.0, -32.0, 8.0, 40.0, -22.0, 6.0, 36.0, -12.0, 7.0, 10.0, -12.0, 11.0, 2.0, -2.0, 11.0, -6.0, 8.0, 10.0, -12.0, 18.0, 9.0, 16.0, 2.0, 4.5, 20.0, 10.0, 3.5, 22.0, 16.0, 2.5, 10.0, 4.0, 4.0, 14.0, 12.0, 3.5, 16.0, 18.0, 2.5, -2.0, 16.0, 4.5, -6.0, 24.0, 3.5, -10.0, 30.0, 2.5, -8.0, 20.0, 4.0, -12.0, 28.0, 3.5, -16.0, 34.0, 2.5, 18.0, -6.0, 7.0, 26.0, -26.0, 0.5, 26.0, -26.0, 0.5]
+    }
+    if stage == 2u64 {
+        return [-30.0, -28.0, 24.0, -12.0, -46.0, 12.0, -8.0, -30.0, 6.5, -12.0, -14.0, 9.0, -20.0, -10.0, 17.0, -4.0, -20.0, 19.0, 10.0, 4.0, 19.0, 26.0, -4.0, 17.0, -10.0, 4.0, 9.0, 2.0, 16.0, 7.0, 14.0, 10.0, 6.0, -16.0, 8.0, 8.0, -4.0, 20.0, 6.5, 8.0, 24.0, 5.0, 20.0, 14.0, 12.0, 4.0, 30.0, 10.0, -12.0, 18.0, 7.0, 28.0, 20.0, 11.0, 14.0, 38.0, 9.0, 0.0, 36.0, 6.0, -14.0, -14.0, 0.5, -18.0, -34.0, 3.0, -18.0, -34.0, 0.5]
+    }
+    [0.0, -58.0, 24.0, 0.0, -76.0, 12.0, 0.0, -48.0, 4.0, 0.0, -36.0, 10.0, 0.0, -24.0, 17.0, 0.0, -6.0, 20.0, 0.0, 14.0, 19.0, 0.0, 30.0, 17.0, -24.0, -16.0, 9.0, -30.0, 6.0, 7.0, -31.0, 22.0, 6.0, 24.0, -16.0, 9.0, 30.0, 6.0, 7.0, 31.0, 22.0, 6.0, -13.0, 42.0, 10.0, -13.0, 60.0, 8.0, -13.0, 74.0, 6.0, 13.0, 42.0, 10.0, 13.0, 60.0, 8.0, 13.0, 74.0, 6.0, 0.0, -20.0, 0.5, -9.0, -60.0, 3.5, 9.0, -60.0, 3.5]
+}
+
+priv fn tri01(t: u64, per: u64, ph: u64) -> f32 {
+    let within = (t + ph) % per
+    let p = within.to_f32() / per.to_f32()
+    if p < 0.5 { p * 2.0 } else { 2.0 - p * 2.0 }
+}
+
+priv fn clamp01(u: f32) -> f32 {
+    if u < 0.0 { 0.0 } else if u > 1.0 { 1.0 } else { u }
+}
+
+// One shaded cell: pale membrane rim, cytoplasm, nucleus with nucleolus, soft highlight.
+priv fn shaded_cell(mut v: ui.View<bloodshot.PreviewMsg>, key: str, cx: f32, cy: f32, r: f32, a: f32, bg: ui.Color, base: ui.Color) {
+    if r < 0.4 { return }
+    let mem = bloodshot.mix_color(base, PAPER, 0.25)
+    disc(mut v, "${key}mem", cx, cy, r, bloodshot.mix_color(bg, mem, a))
+    disc(mut v, "${key}cyt", cx, cy, r * 0.84, bloodshot.mix_color(bg, base, a))
+    disc(mut v, "${key}nuc", cx - r * 0.16, cy - r * 0.12, r * 0.26, bloodshot.mix_color(bg, INK, a))
+    disc(mut v, "${key}nol", cx - r * 0.16, cy - r * 0.12, r * 0.14, bloodshot.mix_color(bg, mem, a * 0.9))
+    disc(mut v, "${key}hi", cx - r * 0.38, cy - r * 0.44, r * 0.14, bloodshot.mix_color(bg, PAPER, a * 0.30))
+}
+
+// Cell-cluster morph between layouts (cleavage -> morula -> blastocyst).
+priv fn cells_d(mut v: ui.View<bloodshot.PreviewMsg>, key: str, cx: f32, cy: f32, seg: u64, u_in: f32, scale: f32, bg: ui.Color, a: f32) {
+    let u = clamp01(u_in)
+    let la = cell_layout(seg)
+    let lb = cell_layout(seg + 1u64)
+    let base: ui.Color = GOLD
+    for i in 0..16 {
+        let ax = la[i * 3]
+        let ay = la[i * 3 + 1u64]
+        let ar = la[i * 3 + 2u64]
+        let bx = lb[i * 3]
+        let by = lb[i * 3 + 1u64]
+        let br = lb[i * 3 + 2u64]
+        let x = cx + (ax + (bx - ax) * u) * scale
+        let y = cy + (ay + (by - ay) * u) * scale
+        let r = (ar + (br - ar) * u) * scale
+        shaded_cell(mut v, "${key}$i", x, y, r, a, bg, base)
+    }
+}
+
+priv fn cells_at(mut v: ui.View<bloodshot.PreviewMsg>, key: str, cx: f32, cy: f32, t: u64) {
+    let seg: u64 = if t < at_ms(14800) { 0u64 } else if t < at_ms(16500) { 1u64 } else if t < at_ms(18000) { 2u64 } else if t < at_ms(19500) { 3u64 } else if t < at_ms(20500) { 4u64 } else if t < at_ms(22000) { 5u64 } else { 6u64 }
+    let u: f32 = if seg == 0u64 { ease01(fade(t, at_ms(12400), at_ms(2400))) } else if seg == 1u64 { ease01(fade(t, at_ms(14800), at_ms(1700))) } else if seg == 2u64 { ease01(fade(t, at_ms(16500), at_ms(1500))) } else if seg == 3u64 { ease01(fade(t, at_ms(18000), at_ms(1500))) } else if seg == 4u64 { ease01(fade(t, at_ms(19500), at_ms(1000))) } else if seg == 5u64 { ease01(fade(t, at_ms(20500), at_ms(1500))) } else { ease01(fade(t, at_ms(22000), at_ms(4000))) }
+    let sc = 1.9 - 0.5 * fade(t, at_ms(12400), at_ms(9600)) - 0.55 * fade(t, at_ms(20500), at_ms(5500))
+    let a = fade(t, at_ms(12400), at_ms(840)) * (1.0 - fade(t, at_ms(22000), at_ms(4000)))
+    cells_d(mut v, key, cx, cy, seg, u, sc, BG, a)
+}
+
+// Body-plan morph: embryo C-curve -> curled fetus -> uncurled infant.
+// Discs: 0 head, 1 forehead, 2 nose, 3 chin, 4 chest, 5 back, 6 belly, 7 hip,
+// 8-10 near arm, 11-13 far arm, 14-16 near leg, 17-19 far leg, 20 heart, 21-22 eyes.
+priv fn wig_dx(i: u64, w1: f32, w2: f32, fw: f32, iw: f32, scale: f32) -> f32 {
+    if i == 10u64 { return (w1 - 0.5) * 10.0 * scale * (fw + iw) }
+    if i == 13u64 { return (w2 - 0.5) * 10.0 * scale * iw }
+    if i == 16u64 { return (w2 - 0.5) * 8.0 * scale * fw }
+    0.0
+}
+
+priv fn wig_dy(i: u64, w1: f32, w2: f32, w3: f32, fw: f32, iw: f32, scale: f32) -> f32 {
+    if i == 0u64 { return (w3 - 0.5) * 4.0 * scale * (fw + iw) }
+    if i == 10u64 { return (w1 - 0.5) * -8.0 * scale * (fw + iw) }
+    if i == 13u64 { return (w2 - 0.5) * -10.0 * scale * iw }
+    if i == 16u64 { return (w2 - 0.5) * -8.0 * scale * fw }
+    0.0
+}
+
+// Body-plan morph drawn as smooth sampled tubes along the skeleton (torso + limbs),
+// with a profile head. Discs: 0 head, 1 forehead, 2 nose, 3 chin, 4 chest, 5 back,
+// 6 belly, 7 hip, 8-10 near arm, 11-13 far arm, 14-16 near leg, 17-19 far leg,
+// 20 heart, 21-22 eyes.
+priv fn body_d(mut v: ui.View<bloodshot.PreviewMsg>, key: str, cx: f32, cy: f32, seg: u64, u_in: f32, scale: f32, bg: ui.Color, a: f32, t: u64, fw: f32, iw: f32) {
+    let u = clamp01(u_in)
+    let la = body_layout(if seg == 3u64 { 2u64 } else if seg == 4u64 { 3u64 } else { seg })
+    let lb = body_layout(if seg == 2u64 { 2u64 } else if seg == 4u64 { 3u64 } else { seg + 1u64 })
+    let skin: ui.Color = if seg == 0u64 { bloodshot.mix_color(GOLD, PEACH, u) } else { PEACH }
+    let base = bloodshot.mix_color(bg, skin, a)
+    let shade = bloodshot.mix_color(bg, bloodshot.mix_color(skin, INK, 0.12), a)
+    let farc = bloodshot.mix_color(bg, bloodshot.mix_color(skin, INK, 0.26), a)
+    let hic = bloodshot.mix_color(bg, bloodshot.mix_color(skin, PAPER, 0.12), a)
+    let hf: f32 = if seg == 0u64 { 1.0 } else if seg == 1u64 { 1.0 - u } else { 0.0 }
+    let heart_c = bloodshot.mix_color(base, bloodshot.mix_color(bg, RED, a), hf)
+    let ef: f32 = if seg == 0u64 { 0.0 } else if seg == 1u64 { u } else { 1.0 }
+    let eye_c = bloodshot.mix_color(base, bloodshot.mix_color(bg, INK, a), ef)
+    let w1 = tri01(t, at_ms(2600), 0)
+    let w2 = tri01(t, at_ms(3400), at_ms(900))
+    let w3 = tri01(t, at_ms(4200), at_ms(300))
+    let hpulse = if seg <= 1u64 { tri01(t, at_ms(900), 0) } else { 0.0 }
+    let sega: [u64; 11] = [4u64, 5u64, 6u64, 8u64, 9u64, 11u64, 12u64, 14u64, 15u64, 17u64, 18u64]
+    let segb: [u64; 11] = [5u64, 6u64, 7u64, 9u64, 10u64, 12u64, 13u64, 15u64, 16u64, 18u64, 19u64]
+    for s in 0..11 {
+        let ia = sega[s]
+        let ib = segb[s]
+        let far_seg = if s >= 5u64 && s <= 6u64 { true } else if s >= 9u64 { true } else { false }
+        let tcol: ui.Color = if far_seg { farc } else { base }
+        let scol: ui.Color = if far_seg { bloodshot.mix_color(bg, bloodshot.mix_color(skin, INK, 0.34), a) } else { shade }
+        let ax = la[ia * 3]
+        let ay = la[ia * 3 + 1u64]
+        let ar = la[ia * 3 + 2u64]
+        let bx = lb[ia * 3]
+        let by = lb[ia * 3 + 1u64]
+        let br = lb[ia * 3 + 2u64]
+        let cx0 = ax + (bx - ax) * u
+        let cy0 = ay + (by - ay) * u
+        let cr0 = (ar + (br - ar) * u) * scale
+        let ax2 = la[ib * 3]
+        let ay2 = la[ib * 3 + 1u64]
+        let ar2 = la[ib * 3 + 2u64]
+        let bx2 = lb[ib * 3]
+        let by2 = lb[ib * 3 + 1u64]
+        let br2 = lb[ib * 3 + 2u64]
+        let cx1 = ax2 + (bx2 - ax2) * u
+        let cy1 = ay2 + (by2 - ay2) * u
+        let cr1 = (ar2 + (br2 - ar2) * u) * scale
+        let dax = wig_dx(ia, w1, w2, fw, iw, scale)
+        let day = wig_dy(ia, w1, w2, w3, fw, iw, scale)
+        let dbx = wig_dx(ib, w1, w2, fw, iw, scale)
+        let dby = wig_dy(ib, w1, w2, w3, fw, iw, scale)
+        for k in 0..5 {
+            let f = k.to_f32() / 5.0
+            let x = cx + (cx0 + (cx1 - cx0) * f) * scale + dax + (dbx - dax) * f
+            let y = cy + (cy0 + (cy1 - cy0) * f) * scale + day + (dby - day) * f
+            let r = cr0 + (cr1 - cr0) * f
+            disc(mut v, "${key}ts${s}k${k}", x, y, r, tcol)
+        }
+        if s == 2u64 || s == 4u64 || s == 6u64 || s == 8u64 || s == 10u64 {
+            let x = cx + cx1 * scale + dbx
+            let y = cy + cy1 * scale + dby
+            disc(mut v, "${key}te${s}", x, y, cr1, tcol)
+        }
+    }
+    for i in 0..4 {
+        let ax = la[i * 3]
+        let ay = la[i * 3 + 1u64]
+        let ar = la[i * 3 + 2u64]
+        let bx = lb[i * 3]
+        let by = lb[i * 3 + 1u64]
+        let br = lb[i * 3 + 2u64]
+        let x = cx + (ax + (bx - ax) * u) * scale + wig_dx(i, w1, w2, fw, iw, scale)
+        let y = cy + (ay + (by - ay) * u) * scale + wig_dy(i, w1, w2, w3, fw, iw, scale)
+        let r = (ar + (br - ar) * u) * scale
+        disc(mut v, "${key}h$i", x, y, r, base)
+        if i == 0u64 {
+            disc(mut v, "${key}hh", x - r * 0.42, y - r * 0.48, r * 0.22, hic)
+        }
+    }
+    let hx20 = la[20u64 * 3]
+    let hy20 = la[20u64 * 3 + 1u64]
+    let hr20 = la[20u64 * 3 + 2u64]
+    let hx20b = lb[20u64 * 3]
+    let hy20b = lb[20u64 * 3 + 1u64]
+    let hr20b = lb[20u64 * 3 + 2u64]
+    let hr20v = (hr20 + (hr20b - hr20) * u) * scale * (1.0 + 0.40 * hpulse)
+    let hhx = cx + (hx20 + (hx20b - hx20) * u) * scale
+    let hhy = cy + (hy20 + (hy20b - hy20) * u) * scale
+    let ring_r = hr20v * (2.0 + 1.1 * hpulse)
+    let ring_rect = ui.Rect.new(hhx - ring_r, hhy - ring_r, ring_r * 2.0, ring_r * 2.0)
+    let _ = bloodshot.draw_panel_spec(mut v, "${key}hring", ring_rect, bloodshot.PanelSpec { radius: ring_r, fill: ui.Color.clear(), border: bloodshot.mix_color(bg, RED, a * hf * (1.0 - hpulse * 0.6)), border_w: 2.5 })
+    disc(mut v, "${key}hlobeL", hhx - hr20v * 0.38, hhy - hr20v * 0.28, hr20v * 0.58, heart_c)
+    disc(mut v, "${key}hlobeR", hhx + hr20v * 0.38, hhy - hr20v * 0.28, hr20v * 0.58, heart_c)
+    disc(mut v, "${key}hmain", hhx, hhy + hr20v * 0.12, hr20v * 0.78, heart_c)
+    disc(mut v, "${key}htip", hhx, hhy + hr20v * 0.62, hr20v * 0.42, heart_c)
+    for i in 21..23 {
+        let ax = la[i * 3]
+        let ay = la[i * 3 + 1u64]
+        let ar = la[i * 3 + 2u64]
+        let bx = lb[i * 3]
+        let by = lb[i * 3 + 1u64]
+        let br = lb[i * 3 + 2u64]
+        let x = cx + (ax + (bx - ax) * u) * scale
+        let y = cy + (ay + (by - ay) * u) * scale
+        let r = (ar + (br - ar) * u) * scale
+        disc(mut v, "${key}e$i", x, y, r, eye_c)
+    }
+}
+
+priv fn body_at(mut v: ui.View<bloodshot.PreviewMsg>, key: str, cx: f32, cy: f32, t: u64) {
+    let seg: u64 = if t < at_ms(26000) { 0u64 } else if t < at_ms(32000) { 1u64 } else if t < at_ms(40500) { 2u64 } else if t < at_ms(44000) { 3u64 } else { 4u64 }
+    let u: f32 = if seg == 0u64 { ease01(fade(t, at_ms(22000), at_ms(4000))) } else if seg == 1u64 { ease01(fade(t, at_ms(26000), at_ms(6000))) } else if seg == 3u64 { ease01(fade(t, at_ms(40500), at_ms(3500))) } else { 0.0 }
+    let u1 = fade(t, at_ms(26000), at_ms(6000))
+    let u3 = fade(t, at_ms(40500), at_ms(3500))
+    let sc = 1.3 - 0.45 * fade(t, at_ms(22000), at_ms(26000)) - 1.2 * u1 * (1.0 - u1) - 1.2 * u3 * (1.0 - u3)
+    let fw = fade(t, at_ms(32000), at_ms(3000)) * (1.0 - fade(t, at_ms(40500), at_ms(3000)))
+    let iw = fade(t, at_ms(44000), at_ms(3000))
+    body_d(mut v, key, cx, cy, seg, u, sc, BG, 1.0, t, fw, iw)
+}
+
+// Slow drifting dust motes around the hero (deterministic triangle-wave drift).
+priv fn dust(mut v: ui.View<bloodshot.PreviewMsg>, t: u64, cx: f32, cy: f32) {
+    for i in 0..18 {
+        let bx = cx + (((i * 37u64 + 11u64) % 170u64).to_f32() - 85.0)
+        let by = cy + (((i * 71u64 + 29u64) % 150u64).to_f32() - 75.0)
+        let per = at_ms(6000) + at_ms(700) * (i % 5u64)
+        let within = (t + at_ms(900) * i) % per
+        let ph = within.to_f32() / per.to_f32()
+        let tri = if ph < 0.5 { ph * 2.0 } else { 2.0 - ph * 2.0 }
+        let sgn: f32 = if i % 2u64 == 0u64 { 1.0 } else { -1.0 }
+        let dx = (tri - 0.5) * 20.0 * sgn
+        let dy = (0.5 - tri) * 12.0 * sgn
+        let rr = 1.4 + (i % 3u64).to_f32() * 0.7
+        disc(mut v, "dust$i", bx + dx, by + dy, rr, bloodshot.mix_color(BG, GOLD, 0.30))
+    }
+}
+
+priv fn size_label(frac: f32) -> str {
+    if frac < 0.0134 { return "0.12 mm" }
+    if frac < 0.0440 { return "0.15 mm" }
+    if frac < 0.0747 { return "0.20 mm" }
+    if frac < 0.1082 { return "0.25 mm" }
+    if frac < 0.1498 { return "0.35 mm" }
+    if frac < 0.1914 { return "0.50 mm" }
+    if frac < 0.2330 { return "0.70 mm" }
+    if frac < 0.2787 { return "1.0 mm" }
+    if frac < 0.3260 { return "1.5 mm" }
+    if frac < 0.3715 { return "2.2 mm" }
+    if frac < 0.4157 { return "3.2 mm" }
+    if frac < 0.4609 { return "4.6 mm" }
+    if frac < 0.5075 { return "6.8 mm" }
+    if frac < 0.5550 { return "10 mm" }
+    if frac < 0.6023 { return "15 mm" }
+    if frac < 0.6477 { return "22 mm" }
+    if frac < 0.6933 { return "32 mm" }
+    if frac < 0.7385 { return "47 mm" }
+    if frac < 0.7838 { return "68 mm" }
+    if frac < 0.8312 { return "100 mm" }
+    if frac < 0.8785 { return "150 mm" }
+    if frac < 0.9240 { return "220 mm" }
+    if frac < 0.9732 { return "320 mm" }
+    "500 mm"
+}
+
+priv fn size_frac(t: u64) -> f32 {
+    0.0096 * fade(t, at_ms(12400), at_ms(5600)) +
+        0.0784 * fade(t, at_ms(18000), at_ms(2500)) +
+        0.249 * fade(t, at_ms(20500), at_ms(1500)) +
+        0.44 * fade(t, at_ms(22000), at_ms(10000)) +
+        0.06 * fade(t, at_ms(32000), at_ms(8500)) +
+        0.163 * fade(t, at_ms(40500), at_ms(3500))
+}
+
+// Live scale indicator: log bar from 0.12mm (zygote) to 500mm (newborn).
+priv fn scale_indicator(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    let frac = size_frac(t)
+    text(mut v, mut stage, "szlab", "SIZE", 64.0, 388.0, 11.0, ui.FACE_SEMIBOLD, MUTED)
+    panel(mut v, "szbg", 64.0, 406.0, 240.0, 5.0, 2.5, DIM)
+    panel(mut v, "szfg", 64.0, 406.0, 2.0 + 238.0 * frac, 5.0, 2.5, GOLD)
+    text(mut v, mut stage, "szval", size_label(frac), 64.0, 418.0, 14.0, ui.FACE_SEMIBOLD, PAPER)
+}
+
+priv fn stage_timeline(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    // True-proportion axis: bar spans 40 weeks (pregnancy); embryo period ends at WK 8 (20%).
+    let frac = 0.0035 * fade(t, at_ms(12400), at_ms(2400)) +
+        0.004 * fade(t, at_ms(14800), at_ms(1700)) +
+        0.00325 * fade(t, at_ms(16500), at_ms(1500)) +
+        0.00675 * fade(t, at_ms(18000), at_ms(1500)) +
+        0.0075 * fade(t, at_ms(19500), at_ms(1000)) +
+        0.025 * fade(t, at_ms(20500), at_ms(1500)) +
+        0.075 * fade(t, at_ms(22000), at_ms(4000)) +
+        0.1 * fade(t, at_ms(26000), at_ms(6000)) +
+        0.175 * fade(t, at_ms(32000), at_ms(4000)) +
+        0.35 * fade(t, at_ms(36000), at_ms(4500)) +
+        0.25 * fade(t, at_ms(40500), at_ms(3500))
+    let cur: u64 = if t < at_ms(19500) { 0u64 } else if t < at_ms(22000) { 1u64 } else if t < at_ms(32000) { 2u64 } else if t < at_ms(44000) { 3u64 } else { 4u64 }
+    panel(mut v, "stlbg", 110.0, 462.0, 760.0, 5.0, 2.5, DIM)
+    panel(mut v, "stlfg", 110.0, 462.0, 2.0 + 758.0 * frac, 5.0, 2.5, GOLD)
+    let ticks: [f32; 5] = [112.7f32, 118.2f32, 120.8f32, 129.0f32, 262.0f32]
+    let centers: [f32; 5] = [140.0f32, 190.0f32, 300.0f32, 575.0f32, 835.0f32]
+    let ys: [f32; 5] = [478.0f32, 496.0f32, 478.0f32, 478.0f32, 478.0f32]
+    let names = ["ZYGOTE → MORULA · DAY 0-4", "BLASTOCYST · DAY 5-6", "EMBRYO · WK 1-8", "FETUS · WK 9-40", "INFANT · BIRTH"]
+    for i in 0..5 {
+        panel(mut v, "stltick$i", ticks[i] - 1.0, 458.0, 2.0, 13.0, 1.0, GOLD)
+    }
+    for i in 0..5 {
+        let nink: ui.Color = if i == cur { GOLD } else { PAPER }
+        ctext(mut v, mut stage, "stllab$i", names[i], centers[i], ys[i], 11.0, ui.FACE_SEMIBOLD, nink)
+    }
+}
+
+@derive(Copy)
+pub struct Film {
+    pub tb14s: bloodshot.TypeBox,
+    pub tb15r: bloodshot.TypeBox,
+    pub tb15s: bloodshot.TypeBox,
+    pub tb17r: bloodshot.TypeBox,
+    pub tb17s: bloodshot.TypeBox,
+    pub tb18r: bloodshot.TypeBox,
+    pub tb19s: bloodshot.TypeBox,
+    pub tb21r: bloodshot.TypeBox,
+    pub tb21s: bloodshot.TypeBox,
+    pub tb24s: bloodshot.TypeBox,
+    pub tb30s: bloodshot.TypeBox,
+    pub tb36s: bloodshot.TypeBox,
+    pub tb40s: bloodshot.TypeBox,
+    pub tb52s: bloodshot.TypeBox,
+    pub tb64s: bloodshot.TypeBox,
+}
+
+priv fn tb_for(r: Film, size: f32, face: u8) -> bloodshot.TypeBox {
+    if face == ui.FACE_REGULAR {
+        if size < 16.0 { return r.tb15r }
+        if size < 17.5 { return r.tb17r }
+        if size < 19.0 { return r.tb18r }
+        return r.tb21r
+    }
+    if size < 14.5 { return r.tb14s }
+    if size < 16.0 { return r.tb15s }
+    if size < 18.0 { return r.tb17s }
+    if size < 20.0 { return r.tb19s }
+    if size < 22.0 { return r.tb21s }
+    if size < 27.0 { return r.tb24s }
+    if size < 33.0 { return r.tb30s }
+    if size < 38.0 { return r.tb36s }
+    if size < 46.0 { return r.tb40s }
+    if size < 58.0 { return r.tb52s }
+    r.tb64s
+}
+
+// Revealed text (verse_loop pattern): InkSweep for body/labels, RollUp for headlines.
+priv fn rtext(r: Film, mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64, key: str, s: str, x: f32, y: f32, size: f32, face: u8, ink: ui.Color, at_ns: u64, dur_ns: u64) {
+    let rev = bloodshot.TextReveal.InkSweep { at_ns: at_ns, dur_ns: dur_ns, hot: ink }
+    stage.text(mut v, key, s, bloodshot.AlignX.Left(x), bloodshot.AlignY.Top(y), tb_for(r, size, face), ink, rev, bloodshot.RevealAccent.none(), t)
+}
+
+priv fn rtext_roll(r: Film, mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64, key: str, s: str, x: f32, y: f32, size: f32, face: u8, ink: ui.Color, at_ns: u64) {
+    let rev = bloodshot.TextReveal.RollUp { at_ns: at_ns, sp: spring(), lift_em: 0.92 }
+    stage.text(mut v, key, s, bloodshot.AlignX.Left(x), bloodshot.AlignY.Top(y), tb_for(r, size, face), ink, rev, bloodshot.RevealAccent.none(), t)
+}
+
+priv fn rctext(r: Film, mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64, key: str, s: str, cx: f32, y: f32, size: f32, face: u8, ink: ui.Color, at_ns: u64, dur_ns: u64) {
+    let rev = bloodshot.TextReveal.InkSweep { at_ns: at_ns, dur_ns: dur_ns, hot: ink }
+    stage.text(mut v, key, s, bloodshot.AlignX.Center(cx), bloodshot.AlignY.Top(y), tb_for(r, size, face), ink, rev, bloodshot.RevealAccent.none(), t)
+}
+
+priv fn rctext_roll(r: Film, mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64, key: str, s: str, cx: f32, y: f32, size: f32, face: u8, ink: ui.Color, at_ns: u64) {
+    let rev = bloodshot.TextReveal.RollUp { at_ns: at_ns, sp: spring(), lift_em: 0.92 }
+    stage.text(mut v, key, s, bloodshot.AlignX.Center(cx), bloodshot.AlignY.Top(y), tb_for(r, size, face), ink, rev, bloodshot.RevealAccent.none(), t)
+}
+
+priv fn eyebrow(r: Film, mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64, key: str, s: str, at_ns: u64) {
+    rtext_roll(r, mut v, mut stage, t, key, s, 64.0, 44.0, 14.0, ui.FACE_SEMIBOLD, GOLD, at_ns)
+    panel(mut v, "${key}rule", 64.0, 68.0, 44.0, 3.0, 1.5, bloodshot.mix_color(BG, GOLD, fade(t, at_ns, at_ms(960))))
+}
+
+priv fn headline(r: Film, mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64, key: str, l1: str, l2: str, at_ns: u64) {
+    rtext_roll(r, mut v, mut stage, t, "${key}1", l1, 64.0, 104.0, 40.0, ui.FACE_SEMIBOLD, PAPER, at_ns)
+    if l2.len > 0 {
+        rtext_roll(r, mut v, mut stage, t, "${key}2", l2, 64.0, 156.0, 40.0, ui.FACE_SEMIBOLD, PAPER, at_ns + at_ms(215))
+    }
+}
+
+priv fn body_line(r: Film, mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64, key: str, s: str, y: f32, ink: ui.Color, at_ns: u64) {
+    rtext(r, mut v, mut stage, t, key, s, 64.0, y, 21.0, ui.FACE_REGULAR, ink, at_ns, at_ms(1080))
+}
+
+impl bloodshot.Painter for Film {
+    fn draw(r: Film, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        let t = sample.t_ns
+        let root_st = v.style(ui.Style { bg: .Some(BG) })
+        v.stack("root", ui.Box { style: root_st, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+            if t < at_ms(7200) {
+                // Title.
+                rctext_roll(r, mut v, mut stage, t, "teye", "HUMAN DEVELOPMENT", 480.0, 128.0, 15.0, ui.FACE_SEMIBOLD, GOLD, 0)
+                panel(mut v, "trule", 380.0, 158.0, 200.0, 3.0, 1.5, bloodshot.mix_color(BG, GOLD, fade(t, 0, at_ms(1200))))
+                rctext_roll(r, mut v, mut stage, t, "th1", "A HUMAN", 480.0, 190.0, 64.0, ui.FACE_SEMIBOLD, PAPER, at_ms(360))
+                rctext_roll(r, mut v, mut stage, t, "th2", "FROM THE START", 480.0, 268.0, 64.0, ui.FACE_SEMIBOLD, GOLD, at_ms(600))
+            } else if t < at_ms(22400) {
+                // Conception.
+                eyebrow(r, mut v, mut stage, t, "ceye", "01 · CONCEPTION", at_ms(7200))
+                headline(r, mut v, mut stage, t, "ch", "Life begins at", "fertilization.", at_ms(7525))
+                scale_indicator(mut v, mut stage, t)
+
+                let merge_a = fade(t, at_ms(12400), at_ms(840))
+                let egg_a = 1.0 - merge_a
+                let in_a = fade(t, at_ms(7200), at_ms(960))
+                let egg_r = 62.0 - 16.0 * merge_a
+                disc(mut v, "egg", 740.0, 225.0, egg_r, bloodshot.mix_color(BG, GOLD_PALE, in_a * egg_a))
+                disc(mut v, "eggnuc", 726.0, 213.0, 22.0 * (1.0 - merge_a * 0.5), bloodshot.mix_color(BG, GOLD, in_a * egg_a))
+                let u_move = fade(t, at_ms(7200), at_ms(3840))
+                let sx = 885.0 - 70.0 * u_move * u_move - 60.0 * merge_a
+                panel(mut v, "stail", sx + 12.0, 223.0, 40.0, 4.0, 2.0, bloodshot.mix_color(BG, GOLD_PALE, in_a * egg_a))
+                disc(mut v, "sperm", sx, 225.0, 15.0, bloodshot.mix_color(BG, GOLD_PALE, in_a * egg_a))
+                if t < at_ms(12400) {
+                    rctext(r, mut v, mut stage, t, "eggL", "HER EGG", 740.0, 48.0, 14.0, ui.FACE_SEMIBOLD, GOLD_PALE, at_ms(7200), at_ms(960))
+                    rctext(r, mut v, mut stage, t, "spermL", "HIS SPERM", sx, 185.0, 14.0, ui.FACE_SEMIBOLD, GOLD_PALE, at_ms(7200), at_ms(960))
+                }
+                if t >= at_ms(12400) {
+                    cells_at(mut v, "dev", 740.0, 225.0, t)
+                    stage_timeline(mut v, mut stage, t)
+                }
+                dust(mut v, t, 740.0, 225.0)
+                rctext(r, mut v, mut stage, t, "zygL", "ZYGOTE — NEW BODY", 740.0, 48.0, 15.0, ui.FACE_SEMIBOLD, GOLD, at_ms(12400), at_ms(960))
+            } else if t < at_ms(48000) {
+                // Growth: zygote -> embryo -> fetus -> infant. Same human throughout.
+                cells_at(mut v, "devg", 740.0, 225.0, t)
+                stage.layer_begin(v, bloodshot.gpu.LayerTransform { opacity: fade(t, at_ms(22000), at_ms(4000)) })
+                body_at(mut v, "body", 740.0, 225.0, t)
+                stage.layer_end(v)
+                dust(mut v, t, 740.0, 225.0)
+                scale_indicator(mut v, mut stage, t)
+
+                if t < at_ms(31000) {
+                    eyebrow(r, mut v, mut stage, t, "geye", "02 · EMBRYO", at_ms(22400))
+                    headline(r, mut v, mut stage, t, "ghe", "Same human,", "dividing & forming.", at_ms(22685))
+                } else if t < at_ms(39200) {
+                    eyebrow(r, mut v, mut stage, t, "geye2", "02 · FETUS", at_ms(31000))
+                    headline(r, mut v, mut stage, t, "ghf", "Same human,", "growing & maturing.", at_ms(31235))
+                } else {
+                    eyebrow(r, mut v, mut stage, t, "geye3", "02 · INFANT", at_ms(39200))
+                    headline(r, mut v, mut stage, t, "ghi", "Same human,", "born.", at_ms(39450))
+                }
+
+                stage_timeline(mut v, mut stage, t)
+            } else if t < at_ms(64000) {
+                // Bodily cost, acknowledged.
+                eyebrow(r, mut v, mut stage, t, "beye", "03 · THE COST IS REAL", at_ms(48000))
+                headline(r, mut v, mut stage, t, "bh", "Yes — pregnancy", "costs the mother.", at_ms(48265))
+
+                let ma = fade(t, at_ms(48800), at_ms(1440))
+                disc(mut v, "momhead", 740.0, 148.0, 26.0, bloodshot.mix_color(BG, SLATE, ma))
+                panel(mut v, "mombody", 698.0, 176.0, 84.0, 190.0, 38.0, bloodshot.mix_color(BG, SLATE, ma))
+                let period = at_ms(2160)
+                let within = t - (t / period) * period
+                let pulse = bloodshot.flash(within, 0, at_ms(1200))
+                let belly_a = fade(t, at_ms(50135), at_ms(960))
+                disc(mut v, "belly", 740.0, 282.0, 27.0 + 3.0 * pulse, bloodshot.mix_color(BG, GOLD, ma * belly_a))
+                rtext(r, mut v, mut stage, t, "childL", "child", 792.0, 270.0, 15.0, ui.FACE_REGULAR, GOLD, at_ms(50135), at_ms(960))
+                dust(mut v, t, 740.0, 225.0)
+                rctext(r, mut v, mut stage, t, "momL", "MOTHER", 740.0, 48.0, 14.0, ui.FACE_SEMIBOLD, SLATE, at_ms(48800), at_ms(960))
+            } else if t < at_ms(81600) {
+                // Kidney contrast.
+                eyebrow(r, mut v, mut stage, t, "keye", "04 · THE KIDNEY TEST", at_ms(64000))
+                headline(r, mut v, mut stage, t, "kh", "The kidney comparison breaks.", "", at_ms(64250))
+
+                let la = fade(t, at_ms(65510), at_ms(1200))
+                panel(mut v, "kcardL", 60.0, 164.0, 400.0, 252.0, 18.0, bloodshot.mix_color(BG, CARD, la))
+                rtext(r, mut v, mut stage, t, "kheadL", "No kidney given", 84.0, 186.0, 24.0, ui.FACE_SEMIBOLD, PAPER, at_ms(66010), at_ms(1080))
+                let lpa = fade(t, at_ms(72800), at_ms(1080))
+                panel(mut v, "kpillL", 84.0, 262.0, 230.0, 36.0, 18.0, bloodshot.mix_color(CARD, PILL_L, lpa))
+                rctext(r, mut v, mut stage, t, "kpillLt", "Disease causes death", 199.0, 271.0, 15.0, ui.FACE_SEMIBOLD, INK, at_ms(74055), at_ms(1080))
+                disc(mut v, "kidney1", 395.0, 209.0, 24.0, bloodshot.mix_color(CARD, KIDNEY, la))
+                disc(mut v, "kidney2", 388.0, 227.0, 17.0, bloodshot.mix_color(CARD, KIDNEY, la))
+                disc(mut v, "kidneyNotch", 409.0, 203.0, 10.0, CARD)
+
+                let ra = fade(t, at_ms(69530), at_ms(1200))
+                panel(mut v, "kcardR", 500.0, 164.0, 400.0, 252.0, 18.0, bloodshot.mix_color(BG, CARD, ra))
+                rtext(r, mut v, mut stage, t, "kheadR", "Pregnancy ended", 524.0, 186.0, 24.0, ui.FACE_SEMIBOLD, PAPER, at_ms(70035), at_ms(1080))
+                let rpa = fade(t, at_ms(76070), at_ms(1080))
+                panel(mut v, "kpillR", 524.0, 262.0, 262.0, 36.0, 18.0, bloodshot.mix_color(CARD, PILL_R, rpa))
+                rctext(r, mut v, mut stage, t, "kpillRt", "Human choice causes death", 524.0 + 131.0, 271.0, 15.0, ui.FACE_SEMIBOLD, INK, at_ms(77325), at_ms(1080))
+                body_d(mut v, "kfetal", 852.0, 222.0, 2u64, 0.0, 0.5, CARD, ra, 0, 0.0, 0.0)
+
+                let ba = fade(t, at_ms(77075), at_ms(1200))
+                panel(mut v, "kbanner", 180.0, 424.0, 600.0, 46.0, 23.0, bloodshot.mix_color(BG, GOLD, ba))
+                rctext(r, mut v, mut stage, t, "kbannert", "The cause matters.", 480.0, 436.0, 19.0, ui.FACE_SEMIBOLD, INK, at_ms(78585), at_ms(1200))
+            } else {
+                // Close: the whole arc at once.
+                rctext(r, mut v, mut stage, t, "endeye", "ONE HUMAN LIFE", 480.0, 62.0, 14.0, ui.FACE_SEMIBOLD, GOLD, at_ms(81600), at_ms(960))
+                rctext_roll(r, mut v, mut stage, t, "endh", "Same human, from conception onward.", 480.0, 92.0, 36.0, ui.FACE_SEMIBOLD, PAPER, at_ms(81600))
+                let centers: [f32; 4] = [150.0, 380.0, 610.0, 830.0]
+                let bsegs: [u64; 4] = [0u64, 0u64, 2u64, 4u64]
+                let names = ["Zygote", "Embryo", "Fetus", "Infant"]
+                let subs = ["conception", "weeks 1-8", "weeks 9-birth", "birth onward"]
+                let cols = [GOLD, GOLD, GOLD, GOLD]
+                for i in 0..4 {
+                    let at_i = at_ms(82170) + at_ms(600) * i
+                    let fa = fade(t, at_i, at_ms(1200))
+                    if i == 0u64 {
+                        cells_d(mut v, "ef$i", centers[i], 240.0, 0u64, 0.55, 1.35, BG, fa)
+                    } else if i == 1u64 {
+                        body_d(mut v, "ef$i", centers[i], 245.0, 0u64, 1.0, 1.6, BG, fa, 0, 0.0, 0.0)
+                    } else if i == 2u64 {
+                        body_d(mut v, "ef$i", centers[i], 245.0, 2u64, 0.0, 1.5, BG, fa, 0, 0.0, 0.0)
+                    } else {
+                        body_d(mut v, "ef$i", centers[i], 255.0, 4u64, 0.0, 1.15, BG, fa, 0, 0.0, 0.0)
+                    }
+                    rctext(r, mut v, mut stage, t, "en$i", names[i], centers[i], 362.0, 19.0, ui.FACE_SEMIBOLD, cols[i], at_i, at_ms(1200))
+                    rctext(r, mut v, mut stage, t, "es$i", subs[i], centers[i], 388.0, 13.0, ui.FACE_REGULAR, MUTED, at_i, at_ms(1200))
+                    if i < 3 {
+                        rctext(r, mut v, mut stage, t, "earr$i", "→", (centers[i] + centers[i + 1]) * 0.5, 246.0, 30.0, ui.FACE_SEMIBOLD, GOLD, at_i, at_ms(1200))
+                    }
+                }
+                let pa = fade(t, at_ms(86160), at_ms(1440))
+                panel(mut v, "endpill", 210.0, 448.0, 540.0, 46.0, 23.0, bloodshot.mix_color(BG, GOLD, pa))
+                rctext(r, mut v, mut stage, t, "endpillt", "Humans are humans. Let them live.", 480.0, 460.0, 17.0, ui.FACE_SEMIBOLD, INK, at_ms(88155), at_ms(1440))
+            }
+        }
+    }
+}
+
+priv fn build_scene(path: str) -> bloodshot.Scene<Film> needs { std.sys.Fs, bloodshot.TextHost } fails { bloodshot.Error } {
+    let dur = at_ms(93000)
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Title")
+    seq.seek(at_ms(7200))
+    let _ = seq.beat("Conception")
+    seq.seek(at_ms(22400))
+    let _ = seq.beat("Growth")
+    seq.seek(at_ms(31000))
+    let _ = seq.beat("Fetus")
+    seq.seek(at_ms(39200))
+    let _ = seq.beat("Infant")
+    seq.seek(at_ms(48000))
+    let _ = seq.beat("Cost")
+    seq.seek(at_ms(64000))
+    let _ = seq.beat("Kidney")
+    seq.seek(at_ms(81600))
+    let _ = seq.beat("Close")
+    seq.seek(dur)
+    let _ = seq.beat("End")
+    let mix = bloodshot.MixGraph.new(dur, 48000u32)
+    mix.foley.add_harmonic_tick(bloodshot.secs(at_ms(720)).to_f64(), 392.0, 0.65, -18.0)
+    mix.foley.add_harmonic_tick(bloodshot.secs(at_ms(7200)).to_f64(), 440.0, 0.65, -16.0)
+    mix.foley.add_anticipation_riser(bloodshot.secs(at_ms(11800)).to_f64(), 0.6, -24.0)
+    mix.foley.add_harmonic_tick(bloodshot.secs(at_ms(12400)).to_f64(), 659.25, 0.8, -11.0)
+    mix.foley.add_harmonic_tick(bloodshot.secs(at_ms(22400)).to_f64(), 523.25, 0.7, -14.0)
+    mix.foley.add_harmonic_tick(bloodshot.secs(at_ms(31000)).to_f64(), 587.33, 0.7, -15.0)
+    mix.foley.add_harmonic_tick(bloodshot.secs(at_ms(39200)).to_f64(), 659.25, 0.7, -14.0)
+    mix.foley.add_harmonic_tick(bloodshot.secs(at_ms(48000)).to_f64(), 440.0, 0.75, -15.0)
+    mix.foley.add_harmonic_tick(bloodshot.secs(at_ms(64000)).to_f64(), 330.0, 0.8, -14.0)
+    mix.foley.add_harmonic_tick(bloodshot.secs(at_ms(76070)).to_f64(), 220.0, 0.9, -12.0)
+    mix.foley.add_anticipation_riser(bloodshot.secs(at_ms(81000)).to_f64(), 0.8, -24.0)
+    mix.foley.add_harmonic_tick(bloodshot.secs(at_ms(81600)).to_f64(), 880.0, 0.9, -12.0)
+    for i in 0..77 {
+        let ht = bloodshot.secs(at_ms(23850) + at_ms(900) * i).to_f64()
+        mix.foley.add_harmonic_tick(ht, 60.0, 0.30, -11.0)
+        mix.foley.add_harmonic_tick(ht + 0.03, 180.0, 0.12, -16.0)
+        mix.foley.add_harmonic_tick(ht + 0.24, 52.0, 0.24, -14.0)
+        mix.foley.add_harmonic_tick(ht + 0.27, 160.0, 0.10, -19.0)
+    }
+    // Slow music bed: D-major pluck chords (I-vi-IV-V) with soft sub roots, ducked under VO.
+    let mkey = audio.Key.major(2u8)
+    let score = audio.Score.new(audio.Groove.straight(60.0), mkey, dur)
+    let rack = audio.Rack.warm(audio.Rack.glass_fm_pluck(), 0.75)
+    let sub = audio.Rack.warm_analog_sub()
+    let degs: [i32; 4] = [1, 6, 4, 5]
+    for i in 0..32 {
+        let at = at_ms(1200) + at_ms(2800) * i
+        let deg = degs[i % 4]
+        score.pluck_chord_ns(rack, at, audio.Chord.open_studio(mkey, deg, 3), 0.42, 220.0)
+        score.bass_note_ns(sub, at, at_ms(4800), mkey.degree_midi(deg, 2).to_f32(), 0.30, 40.0)
+    }
+    mix.add_music(score.bounce_raw(audio.KitBank.empty()), 0, 0, dur, -20.0)
+    let vo = bloodshot.read_wav("target/human_from_start_vo.wav")?
+    mix.add_voice(vo, 0, 0, dur, 0.0)
+    bloodshot.write_wav_i16(path, mix.bounce_report().buffer)?
+    bloodshot.Scene<Film> {
+        title: "Human From the Start", duration_ns: dur, tl: seq.compile_timeline()?
+        spec: bloodshot.CanvasSpec { shutter_samples: bloodshot.SubSamples(8u8), ..bloodshot.CanvasSpec.hd1080p60() }
+        rig: Film {
+            tb14s: bloodshot.TypeBox.measure(14.0, ui.FACE_SEMIBOLD)
+            tb15r: bloodshot.TypeBox.measure(15.0, ui.FACE_REGULAR)
+            tb15s: bloodshot.TypeBox.measure(15.0, ui.FACE_SEMIBOLD)
+            tb17r: bloodshot.TypeBox.measure(17.0, ui.FACE_REGULAR)
+            tb17s: bloodshot.TypeBox.measure(17.0, ui.FACE_SEMIBOLD)
+            tb18r: bloodshot.TypeBox.measure(18.0, ui.FACE_REGULAR)
+            tb19s: bloodshot.TypeBox.measure(19.0, ui.FACE_SEMIBOLD)
+            tb21r: bloodshot.TypeBox.measure(21.0, ui.FACE_REGULAR)
+            tb21s: bloodshot.TypeBox.measure(21.0, ui.FACE_SEMIBOLD)
+            tb24s: bloodshot.TypeBox.measure(24.0, ui.FACE_SEMIBOLD)
+            tb30s: bloodshot.TypeBox.measure(30.0, ui.FACE_SEMIBOLD)
+            tb36s: bloodshot.TypeBox.measure(36.0, ui.FACE_SEMIBOLD)
+            tb40s: bloodshot.TypeBox.measure(40.0, ui.FACE_SEMIBOLD)
+            tb52s: bloodshot.TypeBox.measure(52.0, ui.FACE_SEMIBOLD)
+            tb64s: bloodshot.TypeBox.measure(64.0, ui.FACE_SEMIBOLD)
+        }
+        cuts: [at_ms(7200), at_ms(12400), at_ms(22400), at_ms(31000), at_ms(39200), at_ms(48000), at_ms(64000), at_ms(81600)]
+        auto_glide: true, audio: [bloodshot.AudioClip.single(path)]
+    }
+}
+
+pub fn human_from_start_scene() -> bloodshot.Scene<Film> needs { std.sys.Fs, bloodshot.TextHost } fails { bloodshot.Error } {
+    build_scene("target/human_from_start.wav")?
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        try { bloodshot.run_cli(human_from_start_scene()?) } catch {
+            e => { std.sys.Stdio.eprintln("Human From the Start: ${e.detail}"); 1u8 }
+        }
+    }
+}
